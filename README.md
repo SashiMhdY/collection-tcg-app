@@ -13,6 +13,7 @@ Elle s’utilise dans un navigateur et s’installe sur iPhone comme une app (Sa
   - `photos/` : photos des cartes, lues avec la clé et gardées en cache sur l’appareil.
 - L’app lit ces fichiers avec l’API GitHub, grâce à une clé d’accès (« fine-grained personal access token ») limitée au dépôt privé, droit « Contents : Read and write ». La clé est saisie une fois par appareil et reste dans le navigateur.
 - Cartes et prix sont ajoutés et mis à jour par Claude (skill `collection-tcg`). La seule écriture de l’app est la photo d’une carte, envoyée tout de suite ou gardée en attente si le réseau manque.
+- Fiabilité des cotes : l’app indique une cote Cardmarket « toutes langues confondues », une cote hors Cardmarket fondée sur « une seule source », et signale « à vérifier » une cote que la cotation automatique juge douteuse (filtre « Cote » de la galerie). La variation d’une carte ne compare que deux cotations de même méthode et du même produit Cardmarket. Le lien Cardmarket montre les offres dans la langue de la carte.
 - Un service worker garde l’app consultable hors ligne.
 
 ## Arborescence

@@ -1,5 +1,6 @@
 // Calculs sur la collection : valeur actuelle de chaque carte, totaux, historique.
 // La valeur d'une carte est sa dernière cotation (data/prix.json) ; une carte sans cotation vaut 0 et est signalée « sans prix ».
+import { lienWeb } from './util.js';
 
 // Teinte de chaque jeu, pour les cartes sans photo (le nom du jeu est toujours écrit à côté).
 const TEINTES = {
@@ -26,11 +27,50 @@ export const derniere = (prix, id) => {
 };
 export const valeur = (prix, id) => derniere(prix, id)?.prix ?? null;
 
-// Écart entre les deux dernières cotations, ou null.
+// Méthode d'une cotation : relevé automatique du fichier « Price Guide » de Cardmarket, ou la source relevée à la main.
+const methode = (x) => (x.source === 'Cardmarket' && /Price Guide/.test(x.detail || '') ? 'price-guide' : x.source);
+
+// Pourquoi deux cotations successives ne se comparent pas (null si elles se comparent) : une variation entre deux
+// méthodes ou deux produits Cardmarket différents ne dit rien du marché.
+export function nonComparable(avant, apres) {
+  if (apres.rupture) return 'produit Cardmarket changé';
+  if (methode(avant) !== methode(apres)) return 'méthode de cotation différente';
+  return null;
+}
+
+// Écart entre les deux dernières cotations, ou null (une seule cotation, ou deux cotations non comparables).
 export function variation(prix, id) {
   const l = cotations(prix, id);
   if (l.length < 2) return null;
-  return Math.round((l[l.length - 1].prix - l[l.length - 2].prix) * 100) / 100;
+  const [p, d] = l.slice(-2);
+  if (nonComparable(p, d)) return null;
+  return Math.round((d.prix - p.prix) * 100) / 100;
+}
+
+// Raison de douter de la cote actuelle (posée par la cotation automatique), ou null.
+export const alerte = (prix, id) => derniere(prix, id)?.alerte || null;
+
+// Ce que couvre une cote, à afficher à côté du prix : « toutes langues confondues », « une seule source ».
+export function portee(x) {
+  const l = [];
+  if (/toutes langues confondues/.test(x?.detail || '')) l.push('toutes langues confondues');
+  if (x?.sources === 1) l.push('une seule source');
+  return l;
+}
+
+// Lien Cardmarket filtré sur les offres dans la langue de la carte (la cote, elle, peut mêler les langues).
+const LANGUES_CARDMARKET = { Anglais: 1, Français: 2, Allemand: 3, Espagnol: 4, Italien: 5, Chinois: 6, Japonais: 7, Portugais: 8, Russe: 9, Coréen: 10 };
+export function lienCardmarket(c) {
+  const u = lienWeb(c.cardmarket);
+  const n = LANGUES_CARDMARKET[c.langue];
+  if (!u || !n) return u;
+  try {
+    const x = new URL(u);
+    if (!x.searchParams.has('language')) x.searchParams.set('language', String(n));
+    return x.toString();
+  } catch {
+    return u;
+  }
 }
 
 export const total = (cartes, prix) => Math.round(cartes.reduce((s, c) => s + (valeur(prix, c.id) || 0), 0) * 100) / 100;
