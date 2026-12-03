@@ -1,7 +1,7 @@
 // Écran d'accueil : valeur de la collection, répartition par jeu, cartes les plus chères, évolution.
 import { html, useMemo } from '../vendor/htm-preact.js';
 import { useStore, Barre, Visuel } from '../ui.js';
-import { total, variationTotale, derniereMaj, parCollection, valeur, historiqueMensuel, nomCourt } from '../collection.js';
+import { total, variationTotale, derniereMaj, parCollection, valeur, historiqueMensuel, nomCourt, alerte } from '../collection.js';
 import { euros, eurosSigne, dateLongue, moisCourt, pluriel } from '../util.js';
 import { Courbe } from '../graphique.js';
 
@@ -19,6 +19,7 @@ export function Collection() {
       top: [...cotees].sort((a, b) => valeur(prix, b.id) - valeur(prix, a.id)).slice(0, 10),
       histo: historiqueMensuel(cartes, prix),
       sansPrix: cartes.length - cotees.length,
+      aVerifier: cartes.filter((c) => alerte(prix, c.id)).length,
     };
   }, [cartes, prix]);
   const maxGroupe = Math.max(1, ...calc.groupes.map((g) => g.valeur));
@@ -42,6 +43,7 @@ export function Collection() {
         ${eurosSigne(calc.variation.valeur)} sur ${pluriel(calc.variation.cartes, 'carte recotée', 'cartes recotées')}
       </p>`}
       ${calc.sansPrix > 0 && html`<p class="valeur-detail">${pluriel(calc.sansPrix, 'carte sans prix', 'cartes sans prix')}</p>`}
+      ${calc.aVerifier > 0 && html`<p class="valeur-detail"><a class="lien-alerte" href="#/galerie?cote=alerte">${pluriel(calc.aVerifier, 'cote à vérifier', 'cotes à vérifier')}</a></p>`}
     </section>
 
     <section class="bloc">

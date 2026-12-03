@@ -1,7 +1,7 @@
-// Galerie : toutes les cartes, avec filtres (jeu, série, langue), recherche et tri.
+// Galerie : toutes les cartes, avec filtres (jeu, série, langue, cote), recherche et tri.
 import { html, useState, useMemo } from '../vendor/htm-preact.js';
 import { useStore, Barre, Visuel, Ico } from '../ui.js';
-import { valeur, variation, parCollection, nomCourt, total } from '../collection.js';
+import { valeur, variation, parCollection, nomCourt, total, alerte, derniere } from '../collection.js';
 import { norm, parNom, euros, eurosSigne, pluriel } from '../util.js';
 
 const TRIS = [
@@ -11,7 +11,13 @@ const TRIS = [
   ['ajout', 'Récentes'],
   ['hausse', 'En hausse'],
 ];
-const VIDE = { q: '', collection: '', serie: '', langue: '', tri: 'prix' };
+// Filtre « Cote » : cotes à vérifier, cotes sur une seule source, cartes sans prix.
+const COTES = [
+  ['alerte', 'À vérifier', (prix, c) => Boolean(alerte(prix, c.id))],
+  ['source', 'Une seule source', (prix, c) => derniere(prix, c.id)?.sources === 1],
+  ['sans', 'Sans prix', (prix, c) => valeur(prix, c.id) == null],
+];
+const VIDE = { q: '', collection: '', serie: '', langue: '', cote: '', tri: 'prix' };
 // Filtres gardés tant que l'app est ouverte (retour depuis une fiche), jamais d'une ouverture à l'autre.
 let memo = { ...VIDE };
 
@@ -19,7 +25,11 @@ export function Galerie({ q: query }) {
   const s = useStore();
   const cartes = s.cartes;
   const prix = s.prix;
-  const [f, setF] = useState(() => (query.c != null ? (memo = { ...memo, collection: query.c, serie: '' }) : memo));
+  const [f, setF] = useState(() => {
+    if (query.c != null) memo = { ...memo, collection: query.c, serie: '' };
+    if (query.cote != null) memo = { ...VIDE, cote: query.cote, tri: memo.tri };
+    return memo;
+  });
   const maj = (x) => {
     memo = { ...f, ...x };
     setF(memo);
@@ -29,12 +39,15 @@ export function Galerie({ q: query }) {
   const dansJeu = useMemo(() => (f.collection ? cartes.filter((c) => c.collection === f.collection) : cartes), [cartes, f.collection]);
   const series = useMemo(() => [...new Set(dansJeu.map((c) => c.serie))].sort(parNom), [dansJeu]);
   const langues = useMemo(() => [...new Set(cartes.map((c) => c.langue))].sort(parNom), [cartes]);
+  const cotes = useMemo(() => COTES.map(([k, lib, test]) => [k, lib, test, cartes.filter((c) => test(prix, c)).length]), [cartes, prix]);
 
   const liste = useMemo(() => {
     const mots = norm(f.q).split(/\s+/).filter(Boolean);
     const l = dansJeu.filter((c) => {
       if (f.serie && c.serie !== f.serie) return false;
       if (f.langue && c.langue !== f.langue) return false;
+      const cote = f.cote && COTES.find(([k]) => k === f.cote);
+      if (cote && !cote[2](prix, c)) return false;
       if (!mots.length) return true;
       const foin = norm([c.nom, c.numero, c.serie, c.collection, c.variante, c.langue].join(' '));
       return mots.every((m) => foin.includes(m));
@@ -50,7 +63,7 @@ export function Galerie({ q: query }) {
     return l.sort(tri);
   }, [dansJeu, f, prix]);
 
-  const filtre = f.q || f.collection || f.serie || f.langue;
+  const filtre = f.q || f.collection || f.serie || f.langue || f.cote;
   const sousTotal = useMemo(() => total(liste, prix), [liste, prix]);
 
   return html`<main class="vue">
@@ -82,6 +95,12 @@ export function Galerie({ q: query }) {
           ${langues.map((x) => html`<option key=${x} value=${x}>${x}</option>`)}
         </select>
       </label>
+      <label><span>Cote</span>
+        <select value=${f.cote} onChange=${(e) => maj({ cote: e.target.value })}>
+          <option value="">Toutes</option>
+          ${cotes.map(([k, lib, , n]) => html`<option key=${k} value=${k}>${lib} (${n})</option>`)}
+        </select>
+      </label>
       <label><span>Tri</span>
         <select value=${f.tri} onChange=${(e) => maj({ tri: e.target.value })}>
           ${TRIS.map(([k, lib]) => html`<option key=${k} value=${k}>${lib}</option>`)}
@@ -97,9 +116,11 @@ export function Galerie({ q: query }) {
           ${liste.map((c) => {
             const v = valeur(prix, c.id);
             const d = f.tri === 'hausse' ? variation(prix, c.id) : null;
+            const douteuse = Boolean(alerte(prix, c.id));
             return html`<li key=${c.id}>
               <a href=${`#/carte/${c.id}`} class="tuile">
                 <${Visuel} carte=${c} />
+                ${douteuse && html`<span class="tuile-alerte" title="Cote à vérifier"><span aria-hidden="true">!</span><span class="masque">Cote à vérifier</span></span>`}
                 <span class="tuile-nom">${c.nom}</span>
                 <span class="tuile-prix">${v == null ? 'Sans prix' : euros(v)}${d != null && d !== 0 ? html` <span class=${d > 0 ? 'hausse' : 'baisse'}>${eurosSigne(d)}</span>` : ''}</span>
               </a>

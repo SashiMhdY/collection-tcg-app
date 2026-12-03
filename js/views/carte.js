@@ -1,8 +1,8 @@
 // Fiche d'une carte : photo, propriétés, prix actuel, lien Cardmarket, historique des cotations, notes.
 import { html } from '../vendor/htm-preact.js';
 import { useStore, Barre, Visuel, BoutonPhoto, Ico } from '../ui.js';
-import { cotations, sourceLisible } from '../collection.js';
-import { euros, eurosSigne, dateLongue, dateSansAn, dateCourte, lienWeb } from '../util.js';
+import { cotations, sourceLisible, variation, nonComparable, portee, lienCardmarket } from '../collection.js';
+import { euros, eurosSigne, dateLongue, dateSansAn, dateCourte } from '../util.js';
 import { md } from '../md.js';
 import { Courbe } from '../graphique.js';
 
@@ -18,7 +18,10 @@ export function Carte({ id }) {
   const l = cotations(s.prix, id);
   const d = l.length ? l[l.length - 1] : null;
   const p = l.length > 1 ? l[l.length - 2] : null;
-  const ecart = p ? Math.round((d.prix - p.prix) * 100) / 100 : null;
+  const ecart = variation(s.prix, id);
+  const sansComparaison = p ? nonComparable(p, d) : null;
+  const precisions = d ? portee(d) : [];
+  const lien = lienCardmarket(c);
   const datees = l.filter((x) => x.date);
 
   return html`<main class="vue vue-carte">
@@ -42,11 +45,14 @@ export function Carte({ id }) {
     <section class="prix-bloc" aria-label="Prix">
       ${d
         ? html`<p class="prix-montant">${euros(d.prix)}</p>
-            <p class="prix-source">Cote du ${dateLongue(d.date)}, ${sourceLisible(d.source)}</p>
-            ${ecart != null && html`<p class=${`variation ${ecart > 0 ? 'hausse' : ecart < 0 ? 'baisse' : ''}`}>${ecart ? eurosSigne(ecart) : 'Inchangé'} depuis le ${dateSansAn(p.date)}</p>`}`
+            <p class="prix-source">Cote du ${dateLongue(d.date)}, ${sourceLisible(d.source)}${precisions.map((x) => `, ${x}`).join('')}</p>
+            ${ecart != null && html`<p class=${`variation ${ecart > 0 ? 'hausse' : ecart < 0 ? 'baisse' : ''}`}>${ecart ? eurosSigne(ecart) : 'Inchangé'} depuis le ${dateSansAn(p.date)}</p>`}
+            ${sansComparaison && html`<p class="aide">Pas de comparaison avec la cote du ${dateSansAn(p.date)} : ${sansComparaison}.</p>`}
+            ${d.alerte && html`<p class="alerte-cote" role="note"><strong>À vérifier :</strong> ${d.alerte}.</p>`}`
         : html`<p class="prix-montant">Sans prix</p><p class="prix-source">Aucune cotation trouvée pour l’instant.</p>`}
-      ${lienWeb(c.cardmarket)
-        ? html`<a class="btn btn-large" href=${lienWeb(c.cardmarket)} target="_blank" rel="noopener">Voir sur Cardmarket ${Ico.externe()}</a>`
+      ${lien
+        ? html`<a class="btn btn-large" href=${lien} target="_blank" rel="noopener">Voir sur Cardmarket ${Ico.externe()}</a>
+            ${precisions.includes('toutes langues confondues') && html`<p class="aide">Le lien montre les offres en ${c.langue.toLowerCase()} ; la cote mêle toutes les langues.</p>`}`
         : html`<p class="aide">Carte absente de Cardmarket : cotée d’après les ventes conclues et les boutiques spécialisées.</p>`}
     </section>
 
@@ -61,7 +67,9 @@ export function Carte({ id }) {
                   <span class="histo-date">${dateLongue(x.date)}</span>
                   <span class="histo-prix">${euros(x.prix)}</span>
                 </div>
-                <div class="histo-source">${sourceLisible(x.source)}</div>
+                <div class="histo-source">${sourceLisible(x.source)}${portee(x).map((y) => `, ${y}`).join('')}</div>
+                ${x.rupture && html`<div class="histo-source">Produit Cardmarket changé : pas de comparaison avec la cote précédente.</div>`}
+                ${x.alerte && html`<div class="histo-alerte">À vérifier : ${x.alerte}.</div>`}
                 ${x.detail &&
                 html`<details class="histo-detail">
                   <summary>Détail du calcul</summary>

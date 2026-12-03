@@ -42,7 +42,7 @@ function App() {
   let vue;
   let onglet = p[0] || 'collection';
   if (onglet === 'carte') vue = html`<${Carte} key=${p[1]} id=${p[1]} />`;
-  else if (onglet === 'galerie') vue = html`<${Galerie} key=${q.c ?? ''} q=${q} />`;
+  else if (onglet === 'galerie') vue = html`<${Galerie} key=${`${q.c ?? ''}|${q.cote ?? ''}`} q=${q} />`;
   else if (onglet === 'reglages') vue = html`<${Reglages} />`;
   else {
     onglet = 'collection';
